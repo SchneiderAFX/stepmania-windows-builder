@@ -2,6 +2,8 @@
   <img src="https://i.imgur.com/9Ddbc8h.png" alt="StepMania Windows Builder" width="366">
 </p>
 
+https://github.com/user-attachments/assets/92c30ff8-001f-45a6-86fa-1755185da3da
+
 # StepMania Windows Builder
 
 A small Windows toolkit to build [StepMania](https://github.com/stepmania/stepmania), [ITGmania](https://github.com/itgmania/itgmania) or any StepMania Fork (except OutFox lol) from source and get a **clean, ready-to-play build folder**, without touching your original source and without installing Visual Studio or git.
