@@ -6,7 +6,7 @@
 
 A small Windows toolkit to build [StepMania](https://github.com/stepmania/stepmania), [ITGmania](https://github.com/itgmania/itgmania) or any StepMania Fork (except OutFox lol) from source and get a **clean, ready-to-play build folder**, without touching your original source and without installing Visual Studio or git.
 
-- **A window for everything** (`StepMania Windows Builder.bat`): it guides you the first time (toolchain, then a source), builds with a progress bar, checks for updates, and has light and dark themes. The same steps are also available as `.bat` files in `cli\` for the console.
+- **A window for everything** (`StepMania Windows Builder.exe`, portable): it guides you the first time (toolchain, then a source), builds with a progress bar, checks for updates, and has light and dark themes. The same steps are also available as `.bat` files in `cli\` for the console.
 - **Keeps itself up to date**: when it starts, it checks GitHub for a new version of the builder and updates itself with one click, without touching your toolchain, sources, builds or settings.
 - **Foolproof**: no source yet? The builder downloads StepMania, ITGmania or a fork for you.
 - Your source code is **never modified**.
@@ -24,10 +24,11 @@ A small Windows toolkit to build [StepMania](https://github.com/stepmania/stepma
 
 ## Quick start
 
-1. Double-click **`StepMania Windows Builder.bat`**.
-2. The first time, it explains that it needs its **toolchain** (the compilers) and that installing it is **required**: about 600 MB, once, every file checked, nothing installed on Windows. Press **Install now** (**Close app** closes the builder; the message appears again on the next start until the toolchain is installed). The optional **Microsoft Defender scan** of the toolchain (about 3 more minutes) is off by default: tick it in that same message if you want it.
-3. Press **Download a source...** and pick StepMania, ITGmania or the address of a fork. Each one goes into its own folder inside `source\`. (Already have one? Paste it into its own folder inside `source\` and press **Refresh**.)
-4. Press **Build**. When it finishes, press **Play**.
+1. Download **`StepMania-Windows-Builder.zip`** from the [latest release](https://github.com/SchneiderAFX/stepmania-windows-builder/releases/latest) and **extract the whole ZIP** (do not open the app from inside it).
+2. Right-click **`StepMania Windows Builder.exe`** and choose **Run as administrator** (it avoids permission errors). The app is not signed, so Windows may show "Windows protected your PC" the first time: click **More info**, then **Run anyway**.
+3. The first time, it explains that it needs its **toolchain** (the compilers) and that installing it is **required**: about 600 MB, once, every file checked, nothing installed on Windows. Press **Install now** (**Close app** closes the builder; the message appears again on the next start until the toolchain is installed). The optional **Microsoft Defender scan** of the toolchain (about 3 more minutes) is off by default: tick it in that same message if you want it.
+4. Press **Download a source...** and pick StepMania, ITGmania or the address of a fork. Each one goes into its own folder inside `source\`. (Already have one? Paste it into its own folder inside `source\` and press **Refresh**.)
+5. Press **Build**. When it finishes, press **Play**.
 
 The result is in a folder with the **same name as the source**, always: `source\stepmania-fixes` -> `.\stepmania-fixes\`, `source\itgmania` -> `.\itgmania\`. Its game is `Program\StepMania.exe` or `Program\ITGmania.exe`.
 
@@ -37,7 +38,7 @@ To change the game's code: edit the files in its folder inside `.\source` and bu
 
 Tip: **Help > Create desktop shortcut** puts a "StepMania Windows Builder" icon on your desktop. To add another source later, choose **+ Download another source...** at the end of the Source list. The toolchain check (**Verify**) and the other maintenance options are under **Advanced**. More in [Graphical interface](#graphical-interface).
 
-> **Do not use GitHub's "Download ZIP" button.** ZIP files do not include the git submodules (`extern\mbedtls`, `extern\libpng`...), so the build cannot work. Use **Download a source...** (it also downloads forks) or `git clone --recursive <URL>`. The builder detects a source without submodules and tells you how to fix it.
+> **Do not use GitHub's "Download ZIP" button to get a source.** Those ZIP files do not include the git submodules (`extern\mbedtls`, `extern\libpng`...), so the build cannot work. Use **Download a source...** (it also downloads forks) or `git clone --recursive <URL>`. The builder detects a source without submodules and tells you how to fix it.
 
 ### Command line (`cli\` folder)
 
@@ -50,7 +51,7 @@ The same steps are in `cli\` as `.bat` files, for those who prefer a console or 
 | 3 | `cli\3. build.bat` | Every time you want to build |
 | 4 | `cli\4. symbolize crash.bat` | **Only when a game crashed**: turns its `crashinfo.txt` into file:line (see [Crash reports](#crash-reports)) |
 
-(`cli\verify-toolchain.bat` has no number: it is an optional check that you can run whenever you want.)
+(`cli\verify-toolchain.bat` has no number: it is an optional check that you can run whenever you want. `cli\open-window.bat` opens the window, in case an antivirus blocks the `.exe`.)
 
 1. **Get the toolchain** (one time): double-click `cli\1. setup-toolchain.bat`.
    When it reaches the Microsoft Defender scan (it can take several minutes) it asks you to **continue** or **skip** it. Skipping is less secure: the files are still checked by hash and Microsoft signature, but not scanned for malware. To stop being asked, set `DEFENDER=scan` or `DEFENDER=skip` inside the `.bat`.
@@ -93,7 +94,7 @@ If the percentage or the spinner keeps moving, the script is working, even when 
 
 ## Graphical interface
 
-`StepMania Windows Builder.bat` opens a window that does everything the `cli\` files do, with buttons instead of settings. It runs the same scripts underneath and needs nothing extra (it uses WPF, part of Windows). Hover any `(?)` mark for an explanation, or press **Help** for a short guide (Help also has **Create desktop shortcut**, which puts a "StepMania Windows Builder" icon on your desktop; create it again if you move the folder). Your choices are remembered.
+`StepMania Windows Builder.exe` opens a window that does everything the `cli\` files do, with buttons instead of settings. It runs the same scripts underneath and needs nothing extra (it uses WPF, part of Windows). Hover any `(?)` mark for an explanation, or press **Help** for a short guide (Help also has **Create desktop shortcut**, which puts a "StepMania Windows Builder" icon on your desktop; create it again if you move the folder). Your choices are remembered.
 
 **First start**: if the toolchain is missing, a welcome message explains what it is and that it is **required**: **Install now** installs it, **Close app** closes the builder (the message comes back on the next start until the toolchain is installed). It also has the optional **Defender scan** checkbox (off by default; your choice is remembered). While there is no source, a yellow note at the top explains what is missing, with a **Download a source...** button (and **Install toolchain** if the install did not finish). So you never need Advanced to get started.
 
@@ -125,9 +126,9 @@ Files git does not track (e.g. songs you added) are never touched. It works for 
 
 1. downloads the latest version from this repository on GitHub;
 2. copies any of the builder's own files that you changed to `app-backups\MMDDYYYY-HHMM\`;
-3. replaces the launcher, `cli\`, `scripts\` and this README, removes the files the new version no longer has, and restarts the window.
+3. replaces the launcher, `cli\`, `scripts\` and this README (if your copy has it: the release ZIP does not), removes the files the new version no longer has, and restarts the window.
 
-It is all or nothing: if a file cannot be replaced (e.g. another program has it open), everything is put back as it was. Your toolchain, sources, builds, `_work`, `source-backups` and settings are never touched. From a console: `.\scripts\update-app.ps1 -Check` (or without `-Check` to update).
+It is all or nothing: if a file cannot be replaced (e.g. another program has it open), everything is put back as it was. The only exception is the `.exe`: if an antivirus blocks it, the rest is updated anyway. Your toolchain, sources, builds, `_work`, `source-backups` and settings are never touched. From a console: `.\scripts\update-app.ps1 -Check` (or without `-Check` to update).
 
 What counts as a new version: every commit pushed to `main`, except
 - commits that only change documentation (`.md` files such as this README): they are not offered on their own, and arrive with the next real update;
@@ -166,8 +167,8 @@ set "RUN=0"
 
 ```
 builder-folder\
-  StepMania Windows Builder.bat  <- opens the window: this is all most people need
-  README.md
+  StepMania Windows Builder.exe  <- opens the window: this is all most people need
+  README.md               <- this guide (not in the release ZIP)
   source\                 <- your sources, one folder each (never modified by the builder)
     stepmania\            <-   e.g. StepMania
     itgmania\             <-   e.g. ITGmania
@@ -185,17 +186,19 @@ builder-folder\
     3. build.bat            <- step 3: builds the game
     4. symbolize crash.bat  <- turns a crashinfo.txt into file:line (drag the file onto it)
     verify-toolchain.bat    <- optional: checks the toolchain was not tampered with
+    open-window.bat         <- opens the window without the .exe (e.g. if an antivirus blocks it)
   scripts\                <- the PowerShell scripts that do the work; do not delete
                              (.last-source and .gui-settings.json in it remember your last choices;
                               .app-version.json and .app-files.txt remember the builder's version)
     build.ps1  get-source.ps1  setup-toolchain.ps1  verify-toolchain.ps1
     symbolize.ps1         <- turns a crashinfo.txt into file:line, with the kept symbols
-    gui.ps1               <- the window of StepMania Windows Builder.bat
+    gui.ps1               <- the window of StepMania Windows Builder.exe
     update-source.ps1     <- Check updates / Update (compares a git source with GitHub)
     update-app.ps1        <- Builder updates (updates the builder itself from GitHub)
     progress.ps1          <- shared helpers (progress bars, spinner)
     builder.ico           <- the builder's icon (window, taskbar, desktop shortcut)
     builder-icon.svg      <- the same icon, editable
+    launcher\             <- the source code of the .exe, and build-launcher.ps1 to compile it yourself
 ```
 
 The window and the `cli\` files use the same scripts, so you can mix them. Renaming the `.bat` files (e.g. removing the numbers) is fine. If you prefer PowerShell, the scripts can be run directly, e.g. `.\scripts\build.ps1 -Run`.
@@ -290,7 +293,10 @@ ITGmania keeps its own words: `1.3.0-BETA-git-8a3bf88-11182026`. For a git sourc
 
 `update-app.ps1` (Builder updates) only talks to this repository on GitHub over HTTPS (`api.github.com` and `codeload.github.com`). It checks that the download contains every file of the new version before replacing anything.
 
+`StepMania Windows Builder.exe` only opens the window (`scripts\gui.ps1`) with the PowerShell that comes with Windows. Its source code is in `scripts\launcher\`, and `build-launcher.ps1` compiles it with the C# compiler included in Windows. It is not signed.
+
 Notes:
+- When you run the builder as administrator, the source you build also runs its build steps as administrator: only build forks you trust.
 - The Windows SDK "Store Apps Tools" package is not installed in full (it contains unsigned MSIX/Store tools); only `rc.exe`, `rcdll.dll`, `mt.exe` and its dependency are kept.
 - At the time of writing, the main Microsoft manifest does not match the hash declared by Microsoft's own channel. The script reports it as a warning and relies on the per-package hashes and signatures instead.
 - These checks prove the binaries are the ones published and signed by their vendors and were not altered. They are not an audit of the source code you build.
@@ -300,8 +306,8 @@ Notes:
 | Item | Safe to delete? |
 |---|---|
 | `source\` and the folders inside it | **No**: it is your code (if you only downloaded one, you can download it again). Deleting one source folder is fine if you no longer need it; also delete its `_work\<name>\` to free space |
-| `StepMania Windows Builder.bat` and the `scripts\` folder | **No** (only `scripts\.last-source`, `scripts\.gui-settings.json`, `scripts\.app-version.json` and `scripts\.app-files.txt` can go: they only remember your last choices and the builder's version, which is found again by the next update check) |
-| `cli\` | Yes, if you only use the window (it only holds the console versions) |
+| `StepMania Windows Builder.exe` and the `scripts\` folder | **No** (only `scripts\.last-source`, `scripts\.gui-settings.json`, `scripts\.app-version.json` and `scripts\.app-files.txt` can go: they only remember your last choices and the builder's version, which is found again by the next update check) |
+| `cli\` | Yes, if you only use the window (it only holds the console versions and `open-window.bat`) |
 | `toolchain\` (`msvc`, `sdk`, `cmake`, `ninja`) | Not if you want to keep building (`cli\1. setup-toolchain.bat` can recreate it) |
 | `toolchain\inventory.json` | Not if you use the portable toolchain (`build.ps1` refuses to build without it, unless you pass `-SkipVerify`) |
 | `tools\git\` | Yes. It is downloaded again if you need it |
@@ -318,6 +324,8 @@ All paths are relative to the scripts, so you can rename or move the folder (eve
 
 ## Troubleshooting
 
+- **The `.exe` does not open or disappears**: an antivirus may be blocking it. Use `cli\open-window.bat`, which also shows the error if the window cannot open.
+- **The toolchain install fails with "msiexec ... code 1603"**: Windows Installer could not write the files. The builder tries again another way; if it still fails, it shows the real cause and keeps a log in `toolchain\_downloads\`. It is usually an antivirus or Defender's Controlled folder access: allow it, or move the builder to a simple folder outside Desktop and Documents (e.g. `D:\SMBuilder`).
 - **"No source code in ... source"**: run `cli\2. get-source.bat`, or paste the source into its own folder inside `.\source` (that folder must contain `CMakeLists.txt` and `src\`).
 - **"Several sources found ... Choose one with -Source <name>"**: this appears only when there is no console to show the menu. Set `SOURCE=<folder name>` in `cli\3. build.bat`.
 - **"A source named '...' already exists"** (get-source): choose `[1]` to keep it and download the new one with another name, or `[2]` to delete it and download it again.

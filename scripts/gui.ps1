@@ -15,7 +15,8 @@
   Compact mode shows only what you need to build; Advanced shows everything else.
   Nothing new is installed: it uses WPF, which is part of Windows.
 
-  Start it with "StepMania Windows Builder.bat" (or: powershell -STA -File scripts\gui.ps1).
+  Start it with "StepMania Windows Builder.exe" (scripts\launcher), or cli\open-window.bat
+  (or: powershell -STA -File scripts\gui.ps1).
 #>
 [CmdletBinding()]
 param()
@@ -26,8 +27,9 @@ $root         = Split-Path -Parent $scriptsDir
 $sourceRoot   = Join-Path $root 'source'
 $settingsFile = Join-Path $scriptsDir '.gui-settings.json'
 $lastFile     = Join-Path $scriptsDir '.last-source'
-$readmeFile   = Join-Path $root 'README.md'
+$readmeUrl    = 'https://github.com/SchneiderAFX/stepmania-windows-builder#readme'
 $iconFile     = Join-Path $scriptsDir 'builder.ico'
+$launcherExe  = Join-Path $root 'StepMania Windows Builder.exe'
 $firstRun     = -not (Test-Path -LiteralPath $settingsFile)
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing, Microsoft.VisualBasic
@@ -1675,7 +1677,7 @@ $resources
       <Button x:Name="BtnShortcut" Content="Create desktop shortcut" DockPanel.Dock="Left"
               ToolTip="Puts a 'StepMania Windows Builder' icon on your desktop that opens this window. Create it again if you move this folder."/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-        <Button x:Name="BtnReadme" Content="Open the full README" Margin="0,0,8,0"/>
+        <Button x:Name="BtnReadme" Content="Open the full README" ToolTip="Opens the project's page on GitHub" Margin="0,0,8,0"/>
         <Button x:Name="BtnClose" Content="Close" IsCancel="True"/>
       </StackPanel>
     </DockPanel>
@@ -1724,7 +1726,7 @@ $resources
         <TextBlock Style="{StaticResource H}" Text="Builder updates"/>
         <TextBlock Style="{StaticResource P}">When the app starts, it checks GitHub for a newer version of the builder itself (you can turn that off below). If there is one, a bar appears at the top: press Update. It downloads the new version, replaces the launcher, cli\, scripts\ and README.md, and restarts the app.</TextBlock>
         <TextBlock Style="{StaticResource P}">The toolchain, your sources, builds, _work and settings are never touched. If you changed one of the builder's own files, your version is copied to app-backups\ first.</TextBlock>
-        <TextBlock Style="{StaticResource P}">Changes to the documentation alone (README) are not offered as an update: they arrive with the next one.</TextBlock>
+        <TextBlock Style="{StaticResource P}">Changes to the documentation alone (README) are not offered as an update: the newest one is always on the GitHub page.</TextBlock>
 
         <TextBlock Style="{StaticResource H}" Text="Theme"/>
         <TextBlock Style="{StaticResource P}">Auto follows the app mode chosen in Windows settings (light or dark). Light and Dark force one of them.</TextBlock>
@@ -1748,7 +1750,7 @@ $resources
     $script:helpWin.Owner = $window
     Set-WindowTheme $script:helpWin
     $script:helpWin.FindName('BtnClose').add_Click({ $script:helpWin.Close() })
-    $script:helpWin.FindName('BtnReadme').add_Click({ if (Test-Path -LiteralPath $readmeFile) { Start-Process notepad.exe -ArgumentList "`"$readmeFile`"" } })
+    $script:helpWin.FindName('BtnReadme').add_Click({ Start-Process $readmeUrl })
     $script:helpWin.FindName('BtnShortcut').add_Click({ New-DesktopShortcut })
     $script:helpWin.Icon = $window.Icon
     $script:help = @{ C = @{} }
@@ -1784,10 +1786,15 @@ function New-BuilderShortcut([string]$LnkPath) {
     if (Test-Path -LiteralPath $LnkPath) { Remove-Item -LiteralPath $LnkPath -Force }
     $sh = New-Object -ComObject WScript.Shell
     $lnk = $sh.CreateShortcut($LnkPath)
-    $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$(Join-Path $scriptsDir 'gui.ps1')`""
     $lnk.WorkingDirectory = $root
-    $lnk.WindowStyle = 7                    # start minimized: no console flash
+    if (Test-Path -LiteralPath $launcherExe) {
+        $lnk.TargetPath = $launcherExe
+    } else {
+        # no .exe (e.g. an antivirus removed it): open the window directly
+        $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$(Join-Path $scriptsDir 'gui.ps1')`""
+        $lnk.WindowStyle = 7                # start minimized: no console flash
+    }
     if (Test-Path -LiteralPath $iconFile) { $lnk.IconLocation = "$iconFile,0" }
     $lnk.Description = 'Build StepMania / ITGmania from source'
     $lnk.Save()

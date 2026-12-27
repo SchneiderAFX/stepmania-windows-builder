@@ -214,18 +214,66 @@ if (-not (Test-Path (Join-Path $sdkDir 'Windows Kits\10\Include'))) {
     Get-VerifiedMany -Items @($cabItems.Values) -Label 'Downloading SDK'
 
     # 3c. extraction (administrative install: does not touch the system)
+    # msiexec does the writing through the Windows Installer service, which runs as SYSTEM, not as you.
+    # In some folders it is not allowed to write (Defender's Controlled folder access protecting the
+    # Desktop or Documents, another antivirus, folder permissions, a path near 260 characters) and it
+    # fails with 1603. Then the same package is extracted into a short temporary folder (which the
+    # service can always write to) and moved here by this script. Every run leaves its log in _downloads.
+    function Expand-Msi([string]$Msi, [string]$Target, [string]$Label) {
+        $name = [IO.Path]::GetFileNameWithoutExtension($Msi) -replace '[^A-Za-z0-9]+', '-'
+        $log = Join-Path $dl "msiexec-$name.log"
+        $code = Invoke-WithSpinner -FilePath 'msiexec.exe' -Arguments ('/a "{0}" /qn TARGETDIR="{1}" /l*v "{2}"' -f $Msi, $Target, $log) -Label $Label
+        if ($code -eq 0 -or $code -eq 3010) { return }
+        $first = Get-MsiError $log
+        Warn "msiexec failed (code $code)$(if ($first) { ": $first" })"
+        Warn 'Trying again through a temporary folder...'
+        $stage = Join-Path ([IO.Path]::GetTempPath()) ('smwb-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+        $log2 = Join-Path $dl "msiexec-$name-retry.log"
+        try {
+            $code = Invoke-WithSpinner -FilePath 'msiexec.exe' -Arguments ('/a "{0}" /qn TARGETDIR="{1}" /l*v "{2}"' -f $Msi, $stage, $log2) -Label "$Label (retry)"
+            if ($code -ne 0 -and $code -ne 3010) {
+                $first2 = Get-MsiError $log2
+                $hint = switch -Regex ($first2) {
+                    '^Error 13(0[1-9]|10)\.' { 'Windows could not write the files: an antivirus (or Defender''s Controlled folder access) is blocking the Windows Installer, or the disk is full.'; break }
+                    '^Error 13(11|34|35)\.' { 'A downloaded package is missing or damaged: run the toolchain install again with Repair (or -Force).'; break }
+                    default { 'If an antivirus is running, allow msiexec.exe or pause it during the install.' }
+                }
+                throw ("msiexec /a failed for $(Split-Path $Msi -Leaf) (code $code)$(if ($first2) { ": $first2" }). $hint Details: $log2")
+            }
+            # move the extracted files into place as this user (robocopy also handles long paths)
+            $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            & robocopy.exe $stage $Target /E /MOVE /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+            $rc = $LASTEXITCODE
+            $ErrorActionPreference = $prev
+            if ($rc -ge 8) {
+                throw ("The files of $(Split-Path $Msi -Leaf) were extracted but could not be copied into $Target (robocopy code $rc). " +
+                       "Check that the folder is not read-only and that you can create files in it. A shorter path outside Desktop/Documents (e.g. D:\SMBuilder) usually fixes it.")
+            }
+            Ok 'Extracted through a temporary folder'
+        } finally {
+            if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    function Get-MsiError([string]$Log) {
+        # the first "Error NNNN." line of a verbose msiexec log, e.g. "Error 1304. Error writing to file: ..."
+        if (-not (Test-Path -LiteralPath $Log)) { return '' }
+        $hit = Select-String -LiteralPath $Log -Encoding Unicode -Pattern '(?<![\w])Error (\d{4})\.\s+(.+)$' | Select-Object -First 1
+        if (-not $hit) { return '' }
+        $msg = $hit.Matches[0].Value.Trim()
+        if ($msg.Length -gt 220) { $msg = $msg.Substring(0, 220) + '...' }
+        return $msg
+    }
+
     $i = 0
     foreach ($m in $msis) {
         $i++
         $label = 'Extracting {0}/{1}: {2}' -f $i, ($msis.Count + 1), ($m -replace '-x86_en-us\.msi$', '' -replace '^Windows SDK ', '')
-        $code = Invoke-WithSpinner -FilePath 'msiexec.exe' -Arguments ('/a "{0}" /qn TARGETDIR="{1}"' -f (Join-Path $msiDir $m), $sdkDir) -Label $label
-        if ($code -ne 0) { throw "msiexec /a failed for $m (code $code)" }
+        Expand-Msi -Msi (Join-Path $msiDir $m) -Target $sdkDir -Label $label
     }
     # Store Apps Tools: extract to a temp folder and copy only the allow-list
     $tmpTools = Join-Path $dl 'sdk-tools-extract'
     if (Test-Path $tmpTools) { Remove-Item $tmpTools -Recurse -Force }
-    $code = Invoke-WithSpinner -FilePath 'msiexec.exe' -Arguments ('/a "{0}" /qn TARGETDIR="{1}"' -f (Join-Path $msiDir $toolsMsi), $tmpTools) -Label ('Extracting {0}/{0}: build tools' -f ($msis.Count + 1))
-    if ($code -ne 0) { throw "msiexec /a failed for $toolsMsi (code $code)" }
+    Expand-Msi -Msi (Join-Path $msiDir $toolsMsi) -Target $tmpTools -Label ('Extracting {0}/{0}: build tools' -f ($msis.Count + 1))
     $srcX64 = Get-ChildItem (Join-Path $tmpTools 'Windows Kits\10\bin') -Directory | ForEach-Object { Join-Path $_.FullName 'x64' } | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $srcX64) { throw 'bin\<ver>\x64 not found in Store Apps Tools' }
     $dstX64 = Join-Path $sdkDir ("Windows Kits\10\bin\" + (Split-Path (Split-Path $srcX64) -Leaf) + '\x64')

@@ -8,7 +8,8 @@
   default: does the same check and, if there is something new:
      1. downloads the latest commit as a ZIP (a few hundred KB)
      2. copies the files you changed yourself to  <builder>\app-backups\MMDDYYYY-HHMM\
-     3. replaces the builder's files: the launcher, cli\, scripts\ and README.md
+     3. replaces the builder's files: the launcher, cli\ and scripts\ (and README.md, if this copy has it:
+        the release ZIP does not include it, it is on the GitHub page)
   Never touched: toolchain\, source\, your builds, _work\, source-backups\ and your settings
   (scripts\.gui-settings.json, scripts\.last-source).
 
@@ -44,6 +45,9 @@ $root        = Split-Path -Parent $scriptsDir
 $inv         = [Globalization.CultureInfo]::InvariantCulture
 $versionFile = Join-Path $scriptsDir '.app-version.json'
 $filesList   = Join-Path $scriptsDir '.app-files.txt'
+# The .exe only opens the window. An antivirus may remove or block it (it is not signed), and that must
+# not leave anyone without updates: it is the one file that is allowed to be missing or to stay as it was.
+$launcherExe = 'StepMania Windows Builder.exe'
 $latin1      = [Text.Encoding]::GetEncoding(28591)      # maps every byte to one char and back, unchanged
 
 $result = [ordered]@{ Status = ''; Message = ''; Known = $false; Local = $null; Latest = $null; NewCount = 0; Changes = @()
@@ -114,6 +118,7 @@ function Test-SameFile([string]$rel, [string]$sha) {
 function Test-MatchesTree($tree, [switch]$CodeOnly) {
     foreach ($k in $tree.Keys) {
         if ($CodeOnly -and (Test-IsDoc $k)) { continue }
+        if ($k -eq $launcherExe -and -not (Test-Path -LiteralPath (Join-Path $root $k))) { continue }
         if (-not (Test-SameFile $k $tree[$k])) { return $false }
     }
     return $true
@@ -186,6 +191,7 @@ $latest = Get-CommitInfo $targetRaw
 $result.Latest = $latest
 $local = Read-LocalCommit
 $latestTree = $null
+$launcherKept = $false
 
 if ($local -and $local.Commit -eq $latest.Sha) {
     $result.Known = $true
@@ -250,7 +256,13 @@ try {
     Expand-ZipWithBar -Zip $zip -DestRoot $new -StripFirstDir -Label 'Extracting'
 
     if (-not $latestTree) { $latestTree = Get-AppTree $latest.Sha }
-    $newFiles = @($latestTree.Keys | Sort-Object)
+    # (documentation is only updated where it exists: the release ZIP comes without the README)
+    $newFiles = @($latestTree.Keys | Where-Object { -not (Test-IsDoc $_) -or (Test-Path -LiteralPath (Join-Path $root ($_ -replace '/', '\'))) } | Sort-Object)
+    if ($newFiles -contains $launcherExe -and -not (Test-Path -LiteralPath (Join-Path $new $launcherExe))) {
+        Warn "$launcherExe is missing from the download (an antivirus may have removed it). The rest is updated anyway."
+        $newFiles = @($newFiles | Where-Object { $_ -ne $launcherExe })
+        $launcherKept = $true
+    }
     foreach ($f in $newFiles) {
         if (-not (Test-Path -LiteralPath (Join-Path $new ($f -replace '/', '\')))) { Stop-With 'error' "The download is incomplete ($f is missing). Nothing was changed." }
     }
@@ -261,7 +273,7 @@ try {
     $oldFiles = @()
     if (Test-Path -LiteralPath $filesList) { $oldFiles = @(Get-Content -LiteralPath $filesList | Where-Object { $_ -and (Test-AppPath $_) }) }
     elseif ($oldTree) { $oldFiles = @($oldTree.Keys) }
-    $removed = @($oldFiles | Where-Object { $newFiles -notcontains $_ -and (Test-Path -LiteralPath (Join-Path $root ($_ -replace '/', '\'))) })
+    $removed = @($oldFiles | Where-Object { $newFiles -notcontains $_ -and -not ($launcherKept -and $_ -eq $launcherExe) -and (Test-Path -LiteralPath (Join-Path $root ($_ -replace '/', '\'))) })
 
     Step 'Backing up the files you changed'
     # Changed by you = different from the version you had. Without a known version, every file that
@@ -307,6 +319,13 @@ try {
     try {
         foreach ($f in $newFiles) {
             $current = $f
+            if ($f -eq $launcherExe) {
+                if (Test-SameFile $f $latestTree[$f]) { continue }      # it rarely changes: leave it alone
+                if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { $created.Add((Join-Path $root $f)) }
+                try { Write-WithRetry (Join-Path $root $f) ([IO.File]::ReadAllBytes((Join-Path $new $f))); $n++ }
+                catch { Warn "$launcherExe could not be replaced (an antivirus may be blocking it). The rest is updated anyway; cli\open-window.bat also opens the window." }
+                continue
+            }
             $src = Join-Path $new ($f -replace '/', '\')
             $dst = Join-Path $root ($f -replace '/', '\')
             New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
